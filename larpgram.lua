@@ -13,39 +13,22 @@ local LocalPlayer = Players.LocalPlayer
 
 -- ========== CONFIG ==========
 local CFG = {
-    GiftNames = {"Gift", "Box", "Present", "Crate", "Подарок", "подарок"},
-    StarNames = {"Star", "Stars", "Звезда", "Звёзды", "звезда", "звёзды", "Coin", "Money"},
-    UpgradeNames = {"Upgrade", "Улучшить", "LevelUp", "UpgradeGift"},
-    SellNames = {"Sell", "Market", "Продать", "Рынок", "Trade"},
-    HoldNames = {"Hold", "Press", "Удерживать", "MiniGame"},
+    TapInterval = 0.4, -- как встроенный автотап игры
+    TapHint = "автотап", -- текст на экране «Заработок»
 
     Accent = Color3.fromRGB(160, 90, 255),
     Bg = Color3.fromRGB(18, 18, 24),
     Bg2 = Color3.fromRGB(26, 26, 36),
     Text = Color3.fromRGB(240, 240, 250),
     Sub = Color3.fromRGB(150, 150, 170),
-    EspColor = Color3.fromRGB(255, 215, 0),
     ImageId = "", -- свой id картинки, если встроенная не грузится
 }
 
 -- ========== STATE ==========
 local State = {
-    Open = false, -- запуск сразу кнопкой с аватаркой
-    AutoFarmStars = true,
-    AutoBuyGifts = true,
-    AutoUpgradeGifts = true,
-    AutoSellGifts = true,
-    ESP = true,
+    Open = false,
+    AutoTap = true,
     AntiAFK = true,
-
-    FarmInterval = 0.15,
-    ActionDelay = 0.3,
-    BuyDelay = 1.0,
-    UpgradeDelay = 0.8,
-    SellDelay = 1.2,
-    WalkSpeed = 120,
-    JumpPower = 100,
-    Debug = false,
 }
 
 -- ========== CLEANUP ==========
@@ -66,7 +49,7 @@ local function isMove(active, i) -- только тот же палец или �
     return i == active or (active.UserInputType == Enum.UserInputType.MouseButton1 and i.UserInputType == Enum.UserInputType.MouseMovement)
 end
 local function isRelease(active, i)
-    return i == active or i.UserInputType == Enum.UserInputType.MouseButton1
+    return i == active or (active.UserInputType == Enum.UserInputType.MouseButton1 and i.UserInputType == Enum.UserInputType.MouseButton1)
 end
 
 local function corner(p, r)
@@ -432,97 +415,29 @@ local function makeToggle(name, get, set, desc)
     refresh()
 end
 
-local function makeSlider(name, min, max, init, onChange)
-    local holder = Instance.new("Frame")
-    holder.Size = UDim2.new(1, 0, 0, 64)
-    holder.BackgroundColor3 = CFG.Bg2
-    holder.BackgroundTransparency = 0.25
-    holder.BorderSizePixel = 0
-    holder.Parent = body
-    corner(holder, 12)
-
-    local lbl = Instance.new("TextLabel")
-    lbl.Size = UDim2.new(1, -20, 0, 22)
-    lbl.Position = UDim2.new(0, 14, 0, 6)
-    lbl.BackgroundTransparency = 1
-    lbl.Text = name .. ": " .. tostring(init)
-    lbl.Font = Enum.Font.GothamBold
-    lbl.TextSize = 14
-    lbl.TextColor3 = CFG.Text
-    lbl.TextXAlignment = Enum.TextXAlignment.Left
-    lbl.Parent = holder
-
-    local track = Instance.new("Frame")
-    track.Size = UDim2.new(1, -28, 0, 8)
-    track.Position = UDim2.new(0, 14, 0, 40)
-    track.BackgroundColor3 = Color3.fromRGB(60, 60, 80)
-    track.BorderSizePixel = 0
-    track.Parent = holder
-    corner(track, 4)
-
-    local fill = Instance.new("Frame")
-    fill.Size = UDim2.new((init - min) / (max - min), 0, 1, 0)
-    fill.BackgroundColor3 = CFG.Accent
-    fill.BorderSizePixel = 0
-    fill.Parent = track
-    corner(fill, 4)
-
-    local knob = Instance.new("Frame")
-    knob.Size = UDim2.new(0, 18, 0, 18)
-    knob.AnchorPoint = Vector2.new(0.5, 0.5)
-    knob.Position = UDim2.new((init - min) / (max - min), 0, 0.5, 0)
-    knob.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-    knob.BorderSizePixel = 0
-    knob.Parent = track
-    corner(knob, 9)
-
-    local btn = Instance.new("TextButton")
-    btn.Size = UDim2.new(1, 0, 0, 32)
-    btn.Position = UDim2.new(0, 0, 1, -32)
-    btn.BackgroundTransparency = 1
-    btn.Text = ""
-    btn.Parent = holder
-
-    local drag
-    local function setX(x)
-        local t = math.clamp((x - track.AbsolutePosition.X) / track.AbsoluteSize.X, 0, 1)
-        local v = math.floor(min + (max - min) * t + 0.5)
-        fill.Size = UDim2.new(t, 0, 1, 0)
-        knob.Position = UDim2.new(t, 0, 0.5, 0)
-        lbl.Text = name .. ": " .. tostring(v)
-        onChange(v)
-    end
-
-    btn.InputBegan:Connect(function(i)
-        if isPress(i) then
-            drag = i
-            body.ScrollingEnabled = false -- чтобы список не ехал вместе со слайдером
-            setX(i.Position.X)
-        end
-    end)
-    bind(UserInputService.InputChanged, function(i)
-        if drag and isMove(drag, i) then setX(i.Position.X) end
-    end)
-    bind(UserInputService.InputEnded, function(i)
-        if drag and isRelease(drag, i) then
-            drag = nil
-            body.ScrollingEnabled = true
-        end
-    end)
-end
-
 -- ========== POPULATE UI ==========
-makeToggle("Auto Farm Stars", function() return State.AutoFarmStars end, function(v) State.AutoFarmStars = v end, "Зажатие подарков / мини-игры")
-makeToggle("Auto Buy Gifts", function() return State.AutoBuyGifts end, function(v) State.AutoBuyGifts = v end, "Покупка подарков")
-makeToggle("Auto Upgrade", function() return State.AutoUpgradeGifts end, function(v) State.AutoUpgradeGifts = v end, "Улучшение подарков")
-makeToggle("Auto Sell", function() return State.AutoSellGifts end, function(v) State.AutoSellGifts = v end, "Продажа на маркете")
-makeToggle("ESP Gifts", function() return State.ESP end, function(v) State.ESP = v end, "Подсветка подарков")
+makeToggle("Auto Tap Stars", function() return State.AutoTap end, function(v) State.AutoTap = v end, "Тапает на экране «Заработок»")
 makeToggle("Anti-AFK", function() return State.AntiAFK end, function(v) State.AntiAFK = v end, "Не кикает за неактивность")
 
-makeSlider("Farm Interval", 5, 100, 15, function(v) State.FarmInterval = v / 100 end)
-makeSlider("Action Delay", 10, 200, 30, function(v) State.ActionDelay = v / 100 end)
-makeSlider("WalkSpeed", 16, 250, 120, function(v) State.WalkSpeed = v end)
-makeSlider("JumpPower", 50, 400, 100, function(v) State.JumpPower = v end)
+local status = Instance.new("TextLabel")
+status.Size = UDim2.new(1, 0, 0, 34)
+status.BackgroundTransparency = 1
+status.Font = Enum.Font.Gotham
+status.TextSize = 12
+status.TextWrapped = true
+status.TextColor3 = CFG.Text
+status.Text = ""
+status.Parent = body
+
+local dumpBtn = Instance.new("TextButton")
+dumpBtn.Size = UDim2.new(1, 0, 0, 44)
+dumpBtn.BackgroundColor3 = CFG.Accent
+dumpBtn.Font = Enum.Font.GothamBold
+dumpBtn.TextSize = 13
+dumpBtn.TextColor3 = Color3.new(1, 1, 1)
+dumpBtn.Text = "Скопировать интерфейс"
+dumpBtn.Parent = body
+corner(dumpBtn, 12)
 
 -- ========== DRAG ==========
 local function clampToScreen(obj)
@@ -568,7 +483,7 @@ end)
 local function fit()
     local screen = gui.AbsoluteSize
     if screen.Y < 100 then return end
-    window.Size = UDim2.fromOffset(270, math.min(400, screen.Y - 16))
+    window.Size = UDim2.fromOffset(270, math.min(300, screen.Y - 16))
     clampToScreen(window)
     clampToScreen(toggle)
 end
@@ -582,200 +497,116 @@ closeBtn.MouseButton1Click:Connect(function()
     toggle.Visible = true
 end)
 
--- ========== LARPGRAM LOGIC ==========
-local function getChar()
-    return LocalPlayer.Character or LocalPlayer.CharacterAdded:Wait()
+-- ========== ПОИСК В МЕНЮ ИГРЫ ==========
+local playerGui = LocalPlayer:WaitForChild("PlayerGui")
+
+local function isShown(obj)
+    local o = obj
+    while o and o ~= playerGui do
+        if o:IsA("GuiObject") and not o.Visible then return false end
+        if o:IsA("LayerCollector") and not o.Enabled then return false end
+        o = o.Parent
+    end
+    if not o then return false end
+    local s, p = gui.AbsoluteSize, obj.AbsolutePosition
+    return p.X >= 0 and p.X < s.X and p.Y >= 0 and p.Y < s.Y
 end
 
-local function getHRP()
-    local c = getChar()
-    return c and c:FindFirstChild("HumanoidRootPart")
+local function isHint(obj)
+    return (obj:IsA("TextLabel") or obj:IsA("TextButton")) and not obj:IsDescendantOf(gui)
+        and obj.Text:find(CFG.TapHint, 1, true) ~= nil and isShown(obj)
 end
 
-local function getPos(obj)
-    return obj:IsA("Model") and obj:GetPivot().Position or obj.Position
-end
+local hint, circle
 
-local function tp(pos)
-    local hrp = getHRP()
-    if hrp then hrp.CFrame = CFrame.new(pos + Vector3.new(0, 3, 0)) end
-end
-
--- Совпадение по целым словам: "Start" больше не "Star", "Hitbox" не "Box"
-local function matches(name, patterns)
-    local words = name:gsub("(%l)(%u)", "%1 %2"):lower()
-    local flat = name:lower():gsub("[%s_%-%d]", "")
-    if flat:find("hitbox", 1, true) then return false end
-    for _, pat in ipairs(patterns) do
-        local p = pat:lower()
-        if p:match("^%a+$") then
-            if flat == p or flat == p .. "s" then return true end
-            for w in words:gmatch("%a+") do
-                if w == p or w == p .. "s" then return true end
+-- самый большой квадрат над подсказкой = круг с подарком
+local function findCircle()
+    local layer = hint:FindFirstAncestorWhichIsA("LayerCollector")
+    if not layer then return nil end
+    local midX = hint.AbsolutePosition.X + hint.AbsoluteSize.X / 2
+    local best, bestW = nil, 100
+    for _, obj in ipairs(layer:GetDescendants()) do
+        if obj:IsA("GuiObject") then
+            local p, s = obj.AbsolutePosition, obj.AbsoluteSize
+            if s.X > bestW and math.abs(s.X - s.Y) < 4 and math.abs(p.X + s.X / 2 - midX) < 30
+                and p.Y + s.Y <= hint.AbsolutePosition.Y and isShown(obj) then
+                best, bestW = obj, s.X
             end
-        elseif name:find(pat, 1, true) then -- кириллица
-            return true
-        end
-    end
-    return false
-end
-
-local function emptyCache()
-    return {gift = {}, star = {}, upgrade = {}, sell = {}, hold = {}}
-end
-local cache = emptyCache()
-
--- Один скан Workspace в секунду вместо нескольких за каждый цикл
-local function scan()
-    local new = emptyCache()
-    local char = LocalPlayer.Character
-    for _, obj in ipairs(Workspace:GetDescendants()) do
-        if (obj:IsA("BasePart") or obj:IsA("Model")) and not (char and obj:IsDescendantOf(char)) then
-            local n = obj.Name
-            local isUpgrade = matches(n, CFG.UpgradeNames)
-            local isSell = matches(n, CFG.SellNames)
-            if isUpgrade then table.insert(new.upgrade, obj) end
-            if isSell then table.insert(new.sell, obj) end
-            -- "UpgradeGift" это улучшение, а не подарок
-            if not (isUpgrade or isSell) and matches(n, CFG.GiftNames) then table.insert(new.gift, obj) end
-            if matches(n, CFG.StarNames) then table.insert(new.star, obj) end
-            if matches(n, CFG.HoldNames) then table.insert(new.hold, obj) end
-        end
-    end
-    cache = new
-end
-
-local function findNearest(list, maxDist, skip)
-    local hrp = getHRP()
-    if not hrp then return nil end
-    local best, bestDist = nil, maxDist
-    for _, obj in ipairs(list) do
-        if obj.Parent and not (skip and (skip[obj] or 0) > os.clock()) then
-            local d = (getPos(obj) - hrp.Position).Magnitude
-            if d < bestDist then best, bestDist = obj, d end
         end
     end
     return best
 end
 
--- Ищет prompt на любой глубине и держит столько, сколько требует игра
-local function firePrompt(obj)
-    local p = obj:FindFirstChildWhichIsA("ProximityPrompt", true)
-    if p and p.Enabled then
-        p:InputHoldBegin()
-        task.wait(p.HoldDuration + 0.1)
-        p:InputHoldEnd()
-    end
+local function covers(obj, x, y)
+    local p, s = obj.AbsolutePosition, obj.AbsoluteSize
+    return obj.Visible and x >= p.X and x <= p.X + s.X and y >= p.Y and y <= p.Y + s.Y
 end
 
-local function clickTap()
-    VirtualUser:CaptureController()
-    VirtualUser:ClickButton1(Vector2.new(0, 0))
+local function tap(x, y)
+    local input = game:GetService("VirtualInputManager")
+    local top = game:GetService("GuiService"):GetGuiInset().Y
+    input:SendMouseButtonEvent(x, y + top, 0, true, game, 0)
+    task.wait(0.05)
+    input:SendMouseButtonEvent(x, y + top, 0, false, game, 0)
 end
 
-local function visit(obj, delay)
-    tp(getPos(obj))
-    task.wait(delay)
-    firePrompt(obj)
-end
-
-local visited = setmetatable({}, {__mode = "k"})
-
-local function autoFarmStars()
-    if not State.AutoFarmStars then return end
-    local hold = findNearest(cache.hold, 150)
-    if hold then
-        visit(hold, 0.1)
-        clickTap()
-    else
-        local star = findNearest(cache.star, 250, visited)
-        if not star then return end
-        visit(star, 0.1)
-        visited[star] = os.clock() + 3 -- не застревать на одной звезде
-    end
-    task.wait(State.FarmInterval)
-end
-
-local function interact(enabled, list, after)
-    if not enabled then return end
-    local obj = findNearest(list, 250)
-    if obj then
-        visit(obj, State.ActionDelay)
-        task.wait(after)
-    end
-end
-
--- ========== ESP ==========
-local highlights = {}
-
-local function clearESP()
-    for _, hl in pairs(highlights) do hl:Destroy() end
-    highlights = {}
-end
-
-local function updateESP()
-    if not State.ESP then return clearESP() end
-    local count = 0
-    for obj, hl in pairs(highlights) do
-        if obj.Parent and hl.Parent then
-            count = count + 1
-        else
-            hl:Destroy()
-            highlights[obj] = nil
+-- ========== АВТОТАП ==========
+local taps = 0
+local function step()
+    if not State.AutoTap then return "Автотап выключен" end
+    if not (hint and isHint(hint)) then
+        hint, circle = nil, nil
+        for _, obj in ipairs(playerGui:GetDescendants()) do
+            if isHint(obj) then hint = obj break end
         end
     end
-    for _, obj in ipairs(cache.gift) do
-        if count >= 31 then break end -- лимит Roblox на Highlight
-        local covered = highlights[obj] ~= nil
-        for other in pairs(highlights) do
-            if obj:IsDescendantOf(other) then covered = true break end
-        end
-        if not covered then
-            local hl = Instance.new("Highlight")
-            hl.Name = "LarpESP"
-            hl.FillColor = CFG.EspColor
-            hl.OutlineColor = Color3.fromRGB(255, 255, 255)
-            hl.FillTransparency = 0.55
-            hl.OutlineTransparency = 0
-            hl.Parent = obj
-            highlights[obj] = hl
-            count = count + 1
-        end
-    end
+    if not hint then return "Открой экран «Заработок»" end
+    if not (circle and isShown(circle)) then circle = findCircle() end
+    if not circle then return "Не нашёл круг: нажми кнопку ниже и пришли текст" end
+    local c = circle.AbsolutePosition + circle.AbsoluteSize / 2
+    if covers(window, c.X, c.Y) or covers(toggle, c.X, c.Y) then return "Убери меню с круга" end
+    tap(c.X, c.Y)
+    taps = taps + 1
+    return "Тапаю: " .. taps
 end
-
--- ========== MAIN LOOPS ==========
-task.spawn(function()
-    while running do
-        pcall(scan)
-        pcall(updateESP)
-        task.wait(1)
-    end
-end)
 
 task.spawn(function()
     while running do
-        local ok, err = pcall(function()
-            autoFarmStars()
-            interact(State.AutoBuyGifts, cache.gift, State.BuyDelay)
-            interact(State.AutoUpgradeGifts, cache.upgrade, State.UpgradeDelay)
-            interact(State.AutoSellGifts, cache.sell, State.SellDelay)
-        end)
-        if not ok and State.Debug then warn("[LARPGRAM]", err) end
-        task.wait(0.1)
+        local ok, msg = pcall(step)
+        status.Text = ok and msg or ("Ошибка: " .. tostring(msg))
+        task.wait(CFG.TapInterval)
     end
 end)
 
-local originals = {}
-bind(RunService.Heartbeat, function()
-    local char = LocalPlayer.Character
-    local hum = char and char:FindFirstChildOfClass("Humanoid")
-    if hum then
-        if not originals[hum] then originals[hum] = {hum.WalkSpeed, hum.JumpPower, hum.UseJumpPower} end
-        hum.UseJumpPower = true
-        hum.WalkSpeed = State.WalkSpeed
-        hum.JumpPower = State.JumpPower
+-- ========== ДАМП ИНТЕРФЕЙСА ==========
+local function dumpUI()
+    local lines = {}
+    for _, o in ipairs(playerGui:GetDescendants()) do
+        if o:IsA("GuiObject") and not o:IsDescendantOf(gui) then
+            local text = ""
+            if o:IsA("TextLabel") or o:IsA("TextButton") or o:IsA("TextBox") then text = o.Text end
+            if (o:IsA("GuiButton") or text ~= "") and isShown(o) and #lines < 250 then
+                local p, s = o.AbsolutePosition, o.AbsoluteSize
+                table.insert(lines, string.format("%s [%s] '%s' %d,%d %dx%d",
+                    o:GetFullName():gsub("^.-PlayerGui%.", ""), o.ClassName, text,
+                    math.floor(p.X), math.floor(p.Y), math.floor(s.X), math.floor(s.Y)))
+            end
+        end
     end
+    local all = table.concat(lines, "\n")
+    if setclipboard then
+        setclipboard(all)
+        return "Скопировано строк: " .. #lines
+    end
+    writefile("larpgram_ui.txt", all)
+    return "Сохранено в larpgram_ui.txt"
+end
+
+dumpBtn.MouseButton1Click:Connect(function()
+    local ok, msg = pcall(dumpUI)
+    dumpBtn.Text = ok and msg or "Не получилось скопировать"
+    task.wait(2)
+    dumpBtn.Text = "Скопировать интерфейс"
 end)
 
 bind(LocalPlayer.Idled, function()
@@ -789,10 +620,6 @@ end)
 _G.larpgramCleanup = function()
     running = false
     for _, c in ipairs(conns) do c:Disconnect() end
-    clearESP()
-    for hum, o in pairs(originals) do
-        hum.WalkSpeed, hum.JumpPower, hum.UseJumpPower = o[1], o[2], o[3]
-    end
     gui:Destroy()
 end
 
